@@ -1,6 +1,9 @@
+import shutil
 import subprocess
 import logging
 from PySide6.QtCore import QThread, Signal
+
+from zypper_cmd import DRY_RUN_ARGS, REFRESH_ARGS, c_locale_env
 
 class UpdateChecker(QThread):
     updates_found = Signal(dict)
@@ -28,12 +31,12 @@ class UpdateChecker(QThread):
             if self.check_zypper:
                 self.logger.info("Running zypper ref...")
                 # We assume the sudoers rule is installed to allow password-less execution
-                subprocess.run(["sudo", "-n", "zypper", "--non-interactive", "ref"], capture_output=True, text=True)
+                subprocess.run(["sudo", "-n", *REFRESH_ARGS], capture_output=True, text=True)
 
                 self.logger.info("Running zypper dry-run...")
                 # We assume the sudoers rule is installed to allow password-less execution
-                zypper_cmd = ["sudo", "-n", "zypper", "--non-interactive", "dup", "--dry-run"]
-                process_zypper = subprocess.run(zypper_cmd, capture_output=True, text=True)
+                zypper_cmd = ["sudo", "-n", *DRY_RUN_ARGS]
+                process_zypper = subprocess.run(zypper_cmd, capture_output=True, text=True, env=c_locale_env())
                 zypper_out = process_zypper.stdout + "\n" + process_zypper.stderr
                 results["zypper_output"] = zypper_out
                 
@@ -47,7 +50,8 @@ class UpdateChecker(QThread):
                 if "Nothing to do." not in zypper_out and "upgraded" in zypper_out:
                     results["zypper_updates"] = 1
                 
-            if self.check_flatpak:
+            # Leap does not install Flatpak by default
+            if self.check_flatpak and shutil.which("flatpak"):
                 # 2. Flatpak Check (System)
                 self.logger.info("Running flatpak system check...")
                 fp_sys = subprocess.run(["flatpak", "remote-ls", "--updates", "--system", "--columns=app,name"], capture_output=True, text=True)
