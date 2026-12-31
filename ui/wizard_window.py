@@ -3,6 +3,7 @@ from PySide6.QtCore import Qt, Signal, QSettings
 import subprocess
 import os
 from i18n import get_text
+from zypper_cmd import DRY_RUN_ARGS, REFRESH_ARGS, SUDOERS_CHECK_RULE, sudo_rule_exists
 
 class WizardWindow(QWidget):
     setup_complete = Signal()
@@ -121,9 +122,8 @@ class WizardWindow(QWidget):
             QApplication.processEvents()
             
             # Inline the command to avoid path issues inside AppDir/pkexec scope
-            # Allowing both ref and dup --dry-run for fresh background checks
-            sudoers_content = 'ALL ALL=(root) NOPASSWD: /usr/bin/zypper --non-interactive dup --dry-run, /usr/bin/zypper --non-interactive ref'
-            cmd = f'echo "{sudoers_content}" > /etc/sudoers.d/suse-updater && chmod 440 /etc/sudoers.d/suse-updater'
+            # Allowing both ref and the upgrade dry run for fresh background checks
+            cmd = f'echo "{SUDOERS_CHECK_RULE}" > /etc/sudoers.d/suse-updater && chmod 440 /etc/sudoers.d/suse-updater'
             subprocess.run(["pkexec", "bash", "-c", cmd], check=True)
             
             # Test if the rule is correctly recognized by sudo policy!
@@ -132,14 +132,9 @@ class WizardWindow(QWidget):
             
             # Use sudo -n -l to check if the rule is active in the current session's policy.
             # This is fast and doesn't require network.
-            ref_cmd = ["sudo", "-n", "-l", "/usr/bin/zypper", "--non-interactive", "ref"]
-            test_cmd = ["sudo", "-n", "-l", "/usr/bin/zypper", "--non-interactive", "dup", "--dry-run"]
-            
-            ref_proc = subprocess.run(ref_cmd, capture_output=True, text=True)
-            test_proc = subprocess.run(test_cmd, capture_output=True, text=True)
-            
-            if ref_proc.returncode != 0 or test_proc.returncode != 0:
-                raise Exception(f"Rule installed, but test failed.\nRef exit: {ref_proc.returncode}, Dup exit: {test_proc.returncode}")
+            for args in (REFRESH_ARGS, DRY_RUN_ARGS):
+                if not sudo_rule_exists(args):
+                    raise Exception(f"Rule installed, but sudo does not allow: {' '.join(args)}")
 
             self.setup_complete.emit()
             self.close()

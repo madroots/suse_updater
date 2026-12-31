@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QSettings, Signal
 from i18n import get_text
+from zypper_cmd import SUDOERS_CHECK_RULE, SUDOERS_UPGRADE_RULE
 
 class SettingsWindow(QWidget):
     settings_changed = Signal()
@@ -217,12 +218,7 @@ X-GNOME-Autostart-enabled=true
 
     def _update_sudoers(self, passwordless):
         import subprocess
-        base_rule = "ALL ALL=(root) NOPASSWD: /usr/bin/zypper --non-interactive dup --dry-run, /usr/bin/zypper --non-interactive ref"
-        if passwordless:
-            full_rule = base_rule + ", /usr/bin/zypper --non-interactive dup, /usr/bin/flatpak update -y --system*"
-        else:
-            full_rule = base_rule
-            
+        full_rule = SUDOERS_UPGRADE_RULE if passwordless else SUDOERS_CHECK_RULE
         cmd = f'echo "{full_rule}" > /etc/sudoers.d/suse-updater && chmod 440 /etc/sudoers.d/suse-updater'
         try:
             subprocess.run(["pkexec", "bash", "-c", cmd], check=True)

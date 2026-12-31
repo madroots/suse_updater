@@ -11,6 +11,7 @@ from ui.settings_window import SettingsWindow
 from update_checker import UpdateChecker
 from updater_runner import UpdaterRunner
 from i18n import get_text
+from zypper_cmd import DRY_RUN_ARGS, REFRESH_ARGS, sudo_rule_exists
 
 logging.basicConfig(level=logging.INFO)
 
@@ -71,17 +72,10 @@ class UpdateApp:
 
         
         # Check rule installation on startup by testing policy presence with sudo -n -l
-        import subprocess
         try:
             # We use 'sudo -n -l <cmd>' to check if the rule exists in sudoers without executing it.
             # This is fast and network-independent, preventing the wizard from showing if network is down.
-            ref_cmd = ["sudo", "-n", "-l", "/usr/bin/zypper", "--non-interactive", "ref"]
-            dup_cmd = ["sudo", "-n", "-l", "/usr/bin/zypper", "--non-interactive", "dup", "--dry-run"]
-            
-            ref_proc = subprocess.run(ref_cmd, capture_output=True, text=True)
-            dup_proc = subprocess.run(dup_cmd, capture_output=True, text=True)
-            
-            if ref_proc.returncode == 0 and dup_proc.returncode == 0:
+            if sudo_rule_exists(REFRESH_ARGS) and sudo_rule_exists(DRY_RUN_ARGS):
                 self.setup_complete()
             else:
                 self.run_wizard()

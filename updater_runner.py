@@ -2,6 +2,8 @@ import subprocess
 import logging
 from PySide6.QtCore import QThread, Signal
 
+from zypper_cmd import REFRESH_ARGS, UPGRADE_ARGS, UPGRADE_VERB
+
 class UpdaterRunner(QThread):
     update_progress = Signal(str)
     update_finished = Signal(bool, str) # success, log_output
@@ -27,9 +29,9 @@ class UpdaterRunner(QThread):
                 script = "set -e\n"
                 if self.run_zypper:
                     script += "echo '___REF___'\n"
-                    script += "zypper --non-interactive ref\n"
-                    script += "echo '___DUP___'\n"
-                    script += "zypper --non-interactive dup\n"
+                    script += " ".join(REFRESH_ARGS) + "\n"
+                    script += "echo '___UPGRADE___'\n"
+                    script += " ".join(UPGRADE_ARGS) + "\n"
                 if self.flatpak_system_apps:
                     apps = " ".join(self.flatpak_system_apps)
                     script += "echo '___FLATPAK___'\n"
@@ -44,8 +46,8 @@ class UpdaterRunner(QThread):
                             clean_line = line.strip()
                             if clean_line == "___REF___":
                                 self.update_progress.emit("Refreshing repositories (zypper ref)...")
-                            elif clean_line == "___DUP___":
-                                self.update_progress.emit("Running zypper dup (system upgrade)...")
+                            elif clean_line == "___UPGRADE___":
+                                self.update_progress.emit(f"Running zypper {UPGRADE_VERB} (system upgrade)...")
                             elif clean_line == "___FLATPAK___":
                                 self.update_progress.emit(f"Updating {len(self.flatpak_system_apps)} system flatpaks...")
                             else:
@@ -59,7 +61,7 @@ class UpdaterRunner(QThread):
                 # Passwordless: we use sudo -n for each command separately
                 if self.run_zypper:
                     self.update_progress.emit("Refreshing repositories (zypper ref)...")
-                    ref_cmd = ["sudo", "-n", "zypper", "--non-interactive", "ref"]
+                    ref_cmd = ["sudo", "-n", *REFRESH_ARGS]
                     ref_proc = subprocess.Popen(ref_cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
                     for line in iter(ref_proc.stdout.readline, ''):
                         if line:
@@ -68,15 +70,15 @@ class UpdaterRunner(QThread):
                     ref_proc.wait()
                     if ref_proc.returncode != 0: success = False
                     
-                    self.update_progress.emit("Running zypper dup (system upgrade)...")
-                    dup_cmd = ["sudo", "-n", "zypper", "--non-interactive", "dup"]
-                    dup_proc = subprocess.Popen(dup_cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-                    for line in iter(dup_proc.stdout.readline, ''):
+                    self.update_progress.emit(f"Running zypper {UPGRADE_VERB} (system upgrade)...")
+                    upgrade_cmd = ["sudo", "-n", *UPGRADE_ARGS]
+                    upgrade_proc = subprocess.Popen(upgrade_cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                    for line in iter(upgrade_proc.stdout.readline, ''):
                         if line:
                             full_log += line
-                            self.update_progress.emit(f"Zypper Dup: {line.strip()}")
-                    dup_proc.wait()
-                    if dup_proc.returncode != 0: success = False
+                            self.update_progress.emit(f"Zypper {UPGRADE_VERB}: {line.strip()}")
+                    upgrade_proc.wait()
+                    if upgrade_proc.returncode != 0: success = False
                 
                 if self.flatpak_system_apps:
                     self.update_progress.emit(f"Updating {len(self.flatpak_system_apps)} system flatpaks...")

@@ -43,7 +43,7 @@ jobs:
       run: |
         mkdir -p AppDir/usr/bin
         # Copy source files
-        cp -r main.py i18n.py update_checker.py updater_runner.py ui assets install_sudoers.sh AppDir/
+        cp -r main.py i18n.py update_checker.py updater_runner.py zypper_cmd.py ui assets install_sudoers.sh AppDir/
         
         # Metadata Cleanup & Required Directories
         mkdir -p AppDir/usr/share/applications
@@ -60,7 +60,7 @@ jobs:
         Exec=io.github.madroots.suse-updater\n\
         Icon=io.github.madroots.suse-updater\n\
         Categories=Utility;System;Qt;\n\
-        Comment=Safe and simple updates for OpenSUSE Tumbleweed\n\
+        Comment=Safe and simple updates for openSUSE Tumbleweed and Leap\n\
         Terminal=false\n\
         StartupWMClass=io.github.madroots.suse-updater\n\
         X-AppImage-Name=SUSE Updater\n\
